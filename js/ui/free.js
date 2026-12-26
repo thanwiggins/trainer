@@ -23,7 +23,8 @@ export function mount(root, param) {
   const intervals = kind === 'interval';
   const ftp = ctx.settings.ftp;
   const ui = { mode: R.mode, slope: 0, watts: ftp ? Math.round((ftp * 0.6) / 5) * 5 : 150, res: 40 };
-  let session = ctx.rideActive && ctx.session.kind === kind ? ctx.session : null;
+  // A Training Plan workout has an Interval Training or Conditioning kind too, but runs on its own screen.
+  let session = ctx.rideActive && ctx.session.kind === kind && !ctx.session.runner ? ctx.session : null;
   if (session) {
     const c = session.control;
     ui.mode = c.mode;

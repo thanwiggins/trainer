@@ -126,9 +126,11 @@ export function tcxFilename(ride) {
   const d = new Date(ride.startMs);
   const p = (x) => String(x).padStart(2, '0');
   const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}`;
-  // "Simulated Route · Kolob Canyon" becomes "Simulated Route - Kolob Canyon" in the file name.
+  // "Simulated Route · Kolob Canyon" becomes "Simulated Route - Kolob Canyon" in the file name,
+  // and "Week 2 · Threshold 3 × 10 min" becomes "Week 2 - Threshold 3 x 10 min".
   return `Cima Trainer ${stamp} ${ride.name}.tcx`
     .replace(/\s*·\s*/g, ' - ')
+    .replace(/×/g, 'x')
     .replace(/[^A-Za-z0-9 ._-]/g, '')
     .replace(/\s+/g, ' ');
 }

@@ -14,7 +14,7 @@ const EASE_MIN_W = 40;
 
 export class Session {
   /**
-   * @param o { trainer, phys, kind, name, route?, runner?, control?, onDraft? }
+   * @param o { trainer, phys, kind, name, route?, runner?, control?, onDraft?, planId? }
    */
   constructor(o) {
     this.trainer = o.trainer;
@@ -23,6 +23,7 @@ export class Session {
     this.name = o.name;
     this.route = o.route || null;
     this.runner = o.runner || null;
+    this.planId = o.planId || null; // the Training Plan ride this is, if any
     this.onDraft = o.onDraft || null;
     this.id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     this.state = 'idle'; // idle | running | paused | done
@@ -272,6 +273,14 @@ export class Session {
   skipPhase() {
     if (!this.runner) return;
     this._runnerEvents(this.runner.skip());
+    this._apply(true);
+    this.emit('second', this.snap());
+  }
+
+  /** A Training Plan workout: make the current step `d` W harder (or easier), right away. */
+  adjustTarget(d) {
+    if (!this.runner?.adjust) return;
+    this.runner.adjust(d);
     this._apply(true);
     this.emit('second', this.snap());
   }

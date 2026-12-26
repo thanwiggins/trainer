@@ -169,3 +169,47 @@ body.home .wm { display: none; }
 
 .statusbar { font-size: 11px; color: var(--muted); text-align: center; min-height: 14px; }
 .drop { text-align: center; color: var(--muted); font-size: 13px; }
+
+/* Training Plan. The seven power zones are Cima's ramp: grays for the easy ones, deepening to
+   SUU red, then bright red, so lightness alone orders them. */
+:root { --z1: #2d3135; --z2: #4a4a4f; --z3: #743232; --z4: #a81616; --z5: #d60000; --z6: #ff4040; --z7: #ff9a9a; }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+svg.outline { display: block; width: 100%; height: 100%; }
+svg.outline rect { stroke: var(--bg); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+.plan-prog { display: flex; flex-direction: column; gap: 8px; }
+.plan-prog .bar { height: 6px; border-radius: 3px; background: #222a32; overflow: hidden; }
+.plan-prog .bar i { display: block; height: 100%; background: var(--red); }
+.wk { display: flex; flex-direction: column; gap: 6px; }
+.wk-h { display: flex; justify-content: space-between; margin: 8px 4px 0; font-size: 11px; letter-spacing: 0.12em; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.ride { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); text-align: left; }
+.ride.next { border-color: var(--red); }
+.ride .mini { flex: none; width: 76px; height: 36px; padding: 3px; border-radius: 7px; background: var(--bg); }
+.ride .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ride .t { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ride .s { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.ride .s b { color: var(--red); font-weight: 700; }
+.chk { flex: none; width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--line2); display: flex; align-items: center; justify-content: center; }
+.chk.on { background: var(--red); border-color: var(--red); }
+.ride .x { flex: none; margin-left: -6px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+.sheet .btns { flex: none; }
+.sheet .btns .btn { flex: 1; width: auto; }
+.sheet .btns .btn.wide { flex: 1.4; }
+.sheet .outline-big { flex: none; height: 110px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+.steps { display: flex; flex-direction: column; }
+.st { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 64px; align-items: center; gap: 10px; min-height: 34px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.st:last-child { border-bottom: 0; }
+.st .d, .st .w { font-family: var(--mono); text-align: right; }
+.st .d { color: var(--soft); }
+.st .w { font-weight: 700; }
+.zc { height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--txt); }
+.zc.ramp { background: linear-gradient(90deg, var(--z1), var(--z2), var(--z3), var(--z4), var(--z5), var(--z6)); }
+
+.track { position: relative; height: 64px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.track .nowline { position: absolute; top: 4px; bottom: 4px; width: 2px; background: var(--txt); left: 8px; }
+.tgt { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
+.tgt .bigval { font-size: 60px; }
+.steprow { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.steprow .num { font-size: 26px; }
+.steprow .progress { flex: 1; margin-top: 0 !important; }

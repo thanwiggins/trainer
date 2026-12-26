@@ -1,8 +1,9 @@
 import { ctx } from '../ctx.js';
 import { store, kvGet, kvDel } from '../core/store.js';
-import { LOGO_SVG, $, setText, toast } from './dom.js';
+import { LOGO_SVG, $, setText, toast, esc } from './dom.js';
 import { clock } from '../core/units.js';
 import { openConnect, trainerLabel } from './connect.js';
+import { RIDES, loadDone, nextRide, rideName } from '../core/plan.js';
 
 const CHEV = '<svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="#8E98A4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2 L8 8 L2 14"/></svg>';
 
@@ -21,11 +22,14 @@ const SESSION_ROUTE = {
 };
 
 export async function mount(root) {
+  // The Training Plan item names the next ride to do.
+  const next = nextRide(await loadDone().catch(() => ({})));
   root.innerHTML = `<section class="screen home">
     <button class="pill" id="pill"><span class="dot" id="dot"></span><span id="pilltext"></span></button>
     <div class="hero">${LOGO_SVG('#E8ECEF', '#db0000', '#0B0D10', 270, 180)}<h1 class="brand">Cima Trainer</h1></div>
     <div id="notice"></div>
     <div class="menu">
+      ${item('m-plan', 'Training Plan', esc(next ? 'Next: ' + rideName(next) : `All ${RIDES.length} rides done`))}
       ${item('m-ftp', 'FTP Test', 'Ramp, Coggan or CTS Field')}
       ${item('m-int', 'Interval Training', 'Work and Rest laps, target power')}
       ${item('m-con', 'Conditioning', 'Slope, target power or resistance')}
@@ -43,6 +47,7 @@ export async function mount(root) {
   paintPill();
   const offT = ctx.on('trainer', paintPill);
   $(root, '#pill').onclick = () => openConnect();
+  $(root, '#m-plan').onclick = () => ctx.nav('plan');
   $(root, '#m-route').onclick = () => ctx.nav('route');
   $(root, '#m-int').onclick = () => ctx.nav('free/interval');
   $(root, '#m-con').onclick = () => ctx.nav('free/conditioning');
@@ -56,7 +61,7 @@ export async function mount(root) {
   const s = ctx.session;
   if (ctx.rideActive) {
     notice.innerHTML = `<div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="lbl">Ride in progress</div><div class="num" id="rt" style="font-size:24px;margin-top:2px">${clock(s.t)}</div></div><button class="btn primary" id="resume" style="flex:none;width:120px;height:44px">Resume</button></div>`;
-    $(root, '#resume').onclick = () => ctx.nav(SESSION_ROUTE[s.kind] || 'free/conditioning');
+    $(root, '#resume').onclick = () => ctx.nav(s.runner?.kind === 'workout' ? 'workout' : SESSION_ROUTE[s.kind] || 'free/conditioning');
     tick = setInterval(() => setText($(root, '#rt'), clock(s.t)), 1000);
   } else {
     const draft = await kvGet('draft').catch(() => null);

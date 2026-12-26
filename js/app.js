@@ -9,8 +9,10 @@ import * as test from './ui/testrun.js';
 import * as summary from './ui/summary.js';
 import * as history from './ui/history.js';
 import * as settings from './ui/settings.js';
+import * as plan from './ui/plan.js';
+import * as workout from './ui/workout.js';
 
-const screens = { home, free, route, ftp, test, summary, history, settings };
+const screens = { home, plan, workout, free, route, ftp, test, summary, history, settings };
 const app = document.getElementById('app');
 let unmount = null;
 let token = 0;

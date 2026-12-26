@@ -33,8 +33,9 @@ Set your weight and bike in Settings. FTP stays empty until you test: warm-up an
 
 ## The screens
 
-The home screen lists the four kinds of Training ride that Cima tracks, in Cima's order:
+The home screen opens with the Training Plan, then lists the four kinds of Training ride that Cima tracks, in Cima's order:
 
+- **Training Plan.** An 8-week plan to raise FTP, three rides a week, with no dates. Weeks 1–3 and 5–7 have Z4 threshold intervals, a Z2 endurance ride with Z3 tempo blocks, and Z5 VO2 max intervals. Weeks 4 and 8 are light (a Recovery Ride and Openers) and end on a Ramp Test. A ride opens a sheet with its shape and steps, Start, and Mark done / Unmark. Once started, it runs by itself: the target power (ERG) of each step, at the FTP in Settings, and its laps (Warm-up, Work 1, Rest 1, …, Cool-down), with beeps over each step's last 3 seconds. −/+ changes the current step by 5 W, and Skip step moves on. A ride checks off when it reaches its cool-down (a Ramp Test when it gives a result). Any ride can be ridden again, and the plan counts each time. **Reset plan** clears the checks but not Ride History. The **Recovery Ride** under the weeks can be ridden any day and never checks off. The plan is in `js/core/plan.js`, and the checks are kept on the phone.
 - **FTP Test.** Ramp, Coggan or CTS Field, each with warm-up and cool-down (lengths adjustable on the picker).
 - **Interval Training.** Opens on target power (ERG); slope and resistance work too. The lap button marks **Work** and **Rest** laps in turn (Work 1, Rest 1, Work 2, …), everything before the first Work is the Warm-up, and the header shows the current lap and its time.
 - **Conditioning.** Slope (simulation), target power (ERG) or resistance, with a plain Lap button.
@@ -53,6 +54,8 @@ Besides the standard TCX (every 1 Hz sample, laps with their names), the Activit
 ```
 
 `Kind` is FTP Test, Interval Training, Conditioning or Simulated Route. Tests add `Protocol` (Ramp, Coggan, CTS Field) and, when the test produced a result, `FtpResult` and `FtpEffort`: the number it was figured from (the best minute, the hour's average, or the better 8-minute effort). The TCX schema allows other namespaces there, and apps that don't know this one skip it. Rides saved before the kinds (Free Ride) have no block.
+
+A Training Plan ride is saved as Interval Training (the Z4 and Z5 rides, whose Work laps Cima counts), Conditioning (Endurance, Recovery Ride, Openers) or FTP Test (the Ramp Test). It is named for the week and workout, as in "Week 2 · Threshold 3 × 10 min", and Cima shows that name.
 
 If the page is closed mid-ride, the next launch offers to recover the unsaved ride (it is checkpointed every 15 seconds).
 
@@ -90,7 +93,7 @@ node --test               # unit tests for the math, tests, TCX and Bluetooth pr
 ```
 
 ```
-js/core/      math and logic (signal, physics, route, ftp, session, tcx, store, settings)
+js/core/      math and logic (signal, physics, route, ftp, plan, workout, session, tcx, store, settings)
 js/ble/       Bluetooth: ftms-protocol.js (pure), trainer.js (Web Bluetooth), simulator.js
 js/ui/        screens
 css/app.css   styles

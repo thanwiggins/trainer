@@ -13,6 +13,8 @@ import { parseIndoorBikeData, Cmd, parseResponse } from '../js/ble/ftms-protocol
 import { Session } from '../js/core/session.js';
 import { SimTrainer } from '../js/ble/simulator.js';
 import { RunningStats } from '../js/core/stats.js';
+import { PLAN, RIDES, ANYTIME, stepsAt, rampSteps, seconds, rideName, rideById, nextRide } from '../js/core/plan.js';
+import { WorkoutRunner } from '../js/core/workout.js';
 
 const PHYS = { mass: 70, cda: 0.32, crr: 0.004, rho: 1.225, eff: 0.975, cw: 0.196 };
 
@@ -407,4 +409,104 @@ test('Simulated Route and Conditioning say their kind; the file name keeps the r
   assert.ok(tcxFilename(ride).endsWith(' Simulated Route - Kolob Canyon.tcx'), tcxFilename(ride));
   assert.equal(cimaKind({ kind: 'conditioning' }), 'Conditioning');
   assert.equal(cimaKind({ kind: 'cts' }), 'FTP Test');
+});
+
+test('Training Plan: 8 weeks of 3 rides, each target in its zone at FTP 194', () => {
+  assert.equal(PLAN.length, 8);
+  assert.ok(PLAN.every((w) => w.rides.length === 3));
+  assert.equal(new Set(RIDES.map((r) => r.id)).size, 24);
+  assert.deepEqual(RIDES.filter((r) => r.kind === 'ramp').map((r) => r.id), ['w4-3', 'w8-3']);
+  for (const r of [...RIDES, ANYTIME]) {
+    if (r.kind === 'ramp') continue;
+    const min = seconds(r.steps) / 60;
+    assert.ok(min >= 35 && min <= 60, `${r.id} ${r.name} is ${min} min`);
+    assert.equal(r.steps[r.steps.length - 1].label, 'Cool-down', r.id);
+  }
+  const at = (id, label) => stepsAt(rideById(id), 194).find((s) => s.label === label);
+  assert.deepEqual([at('w1-1', 'Work 1').watts, at('w1-1', 'Work 1').zone], [185, 4]);
+  assert.deepEqual([at('w1-1', 'Rest 1').watts, at('w1-1', 'Rest 1').zone], [95, 1]);
+  assert.deepEqual([at('w1-3', 'Work 1').watts, at('w1-3', 'Work 1').zone], [215, 5]);
+  assert.deepEqual([at('w2-2', 'Tempo 1').watts, at('w2-2', 'Tempo 1').zone], [160, 3]);
+  assert.deepEqual([at('w2-2', 'Endurance').watts, at('w2-2', 'Endurance').zone], [130, 2]);
+  assert.deepEqual([at('w4-1', 'Recovery').watts, at('w4-1', 'Recovery').zone], [100, 1]);
+  assert.deepEqual([at('w4-2', 'Opener 1').watts, at('w4-2', 'Opener 1').zone], [225, 5]);
+  assert.equal(rideById('w2-1').name, 'Threshold 3 × 10 min');
+  assert.equal(rideName(rideById('w2-1')), 'Week 2 · Threshold 3 × 10 min');
+  assert.equal(rideName(ANYTIME), 'Recovery Ride');
+  // The Ramp Test is drawn one step past where the FTP came from: 194 W is 75% of 259 W.
+  const r = rampSteps({ warmupMin: 10, warmupW: 105, coolMin: 5, coolW: 80, rampStart: 100, rampStep: 20 }, 194);
+  assert.deepEqual(r.filter((s) => s.label === 'Ramp').map((s) => s.watts), [100, 120, 140, 160, 180, 200, 220, 240, 260, 280]);
+  assert.equal(nextRide({}).id, 'w1-1');
+  assert.equal(nextRide({ 'w1-1': [1], 'w1-2': [] }).id, 'w1-2');
+  assert.equal(nextRide(Object.fromEntries(RIDES.map((x) => [x.id, [1]]))), null);
+});
+
+test('WorkoutRunner: sets each target, marks the laps, checks off at the cool-down', () => {
+  const ride = rideById('w1-1'); // Threshold 3 × 8 min: 47 min
+  const runner = new WorkoutRunner(ride, 194);
+  const trainer = new SimTrainer({ riderMax: 270 });
+  const s = new Session({ trainer, phys: PHYS, kind: ride.kind, name: rideName(ride), runner, planId: ride.id });
+  const events = [];
+  s.on('event', (e) => events.push(e));
+  s.startMs = Date.now();
+  s.state = 'running';
+  s._apply(true);
+  let n = 0;
+  while (!runner.done && n < 4000) {
+    s.step();
+    n++;
+  }
+  assert.equal(n, 47 * 60);
+  assert.deepEqual(
+    s.laps.map((l) => `${l.start} ${l.name}`),
+    ['0 Warm-up', '600 Work 1', '1080 Rest 1', '1320 Work 2', '1800 Rest 2', '2040 Work 3', '2520 Cool-down'],
+  );
+  assert.equal(events.filter((e) => e === 'phase:cooldown').length, 1);
+  assert.equal(events[events.length - 1], 'done');
+  assert.equal(s.rec.target[100], 95);
+  assert.equal(s.rec.target[400], 125);
+  assert.equal(s.rec.target[700], 185);
+  assert.equal(s.rec.target[1200], 95);
+  assert.deepEqual(runner.control(), { mode: 'sim', grade: 0 }, 'free spin once the workout is over');
+  const ride2 = s.toRide();
+  const xml = buildTcx(ride2);
+  const laps = [...xml.matchAll(/<\/Track><Notes>([^<]*)<\/Notes>/g)].map((m) => m[1]);
+  assert.equal(laps.filter((l) => /^Work \d+$/.test(l)).length, 3, 'Cima counts three work intervals');
+  assert.ok(xml.includes('<cima:Kind>Interval Training</cima:Kind></cima:Ride>'));
+  assert.ok(xml.includes('<Notes>Week 1 · Threshold 3 × 8 min</Notes>'));
+  assert.ok(tcxFilename(ride2).endsWith(' Week 1 - Threshold 3 x 8 min.tcx'), tcxFilename(ride2));
+});
+
+test('WorkoutRunner: −/+ 5 W changes only the current step; skip moves on', () => {
+  const runner = new WorkoutRunner(rideById('w1-3'), 194); // VO2 max 5 × 3 min
+  assert.deepEqual(runner.skip(), ['step:1']); // second warm-up step: same lap
+  const ev = runner.skip();
+  assert.deepEqual(ev, ['step:2', 'seg:Work 1']);
+  assert.equal(runner.target(), 215);
+  runner.adjust(-5);
+  runner.adjust(-5);
+  assert.equal(runner.target(), 205);
+  assert.equal(runner.control().watts, 205);
+  for (let i = 0; i < 180; i++) runner.tick();
+  assert.equal(runner.seg.label, 'Rest 1');
+  assert.equal(runner.target(), 95, 'the next step is back on its own target');
+  runner.adjust(-500);
+  assert.equal(runner.target(), 30, 'never below 30 W');
+  assert.equal(runner.elapsed, 10 * 60 + 3 * 60, 'skipped steps count as passed on the shape');
+  while (!runner.done) runner.skip();
+  assert.equal(runner.remaining(), 0);
+  assert.deepEqual(runner.skip(), []);
+});
+
+test('Conditioning workouts keep their kind; the Recovery Ride has no week', () => {
+  const runner = new WorkoutRunner(ANYTIME, 194);
+  const trainer = new SimTrainer({ riderMax: 270 });
+  const s = new Session({ trainer, phys: PHYS, kind: ANYTIME.kind, name: rideName(ANYTIME), runner });
+  s.startMs = Date.now();
+  s.state = 'running';
+  s._apply(true);
+  for (let i = 0; i < 6 * 60; i++) s.step();
+  assert.equal(s.planId, null);
+  assert.deepEqual(s.laps.map((l) => l.name), ['Warm-up', 'Recovery']);
+  assert.ok(buildTcx(s.toRide()).includes('<cima:Kind>Conditioning</cima:Kind>'));
 });

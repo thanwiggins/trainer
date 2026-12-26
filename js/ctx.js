@@ -2,6 +2,7 @@
 import { loadSettings, saveSettings, physicsFor } from './core/settings.js';
 import { Session } from './core/session.js';
 import { store, kvPut, kvDel } from './core/store.js';
+import { markDone } from './core/plan.js';
 import { wake, audio } from './ui/device.js';
 import { toast } from './ui/dom.js';
 
@@ -74,6 +75,19 @@ export const ctx = {
       ...opts,
     });
     this.session = session;
+    // A Training Plan ride checks off when it reaches its cool-down; a test only when it gave a result.
+    if (session.planId) {
+      let marked = false;
+      session.on('event', (e) => {
+        if (e !== 'phase:cooldown' || marked) return;
+        const r = session.runner?.result?.();
+        if (r && !r.ok) return;
+        marked = true;
+        markDone(session.planId)
+          .then(() => session.emit('plandone'))
+          .catch(() => toast('Could not check this ride off the plan'));
+      });
+    }
     session.start();
     this.emit('session', session);
     return session;
