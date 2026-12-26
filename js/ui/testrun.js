@@ -23,6 +23,7 @@ export function mount(root, kind) {
   root.innerHTML = `<section class="screen">
     <div class="hdr"><h1>${name}</h1><div class="clock" id="clk">00:00</div></div>
     <div class="phases" id="phases"></div>
+    <div class="banner" id="ease"><span>Easing off. Spin up to bring the power back.</span></div>
     <div class="banner" id="banner"><span id="bmsg"></span><button id="keep">Keep going</button></div>
     <div id="body" style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"></div>
     <div class="btns" id="bar"></div>
@@ -251,6 +252,7 @@ export function mount(root, kind) {
       else if (e === 'done') toast('Cool-down complete');
     }),
   );
+  off.push(session.on('ease', (on) => $(root, '#ease').classList.toggle('show', on)));
   off.push(session.on('second', paint));
   off.push(session.on('gap', (sec) => toast(`App was in the background for ${Math.round(sec)} s`)));
   $(root, '#keep').onclick = () => runner.keepGoing() && banner.classList.remove('show');

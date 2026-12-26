@@ -2,6 +2,7 @@
 // app browsers), so offer every route: file download, the iOS share sheet, and copying the text.
 import { ctx } from '../ctx.js';
 import { buildTcx, tcxFilename } from '../core/tcx.js';
+import { buildCsv } from '../core/csvlog.js';
 import { download, toast, esc } from './dom.js';
 
 export function openExport(ride) {
@@ -16,6 +17,7 @@ export function openExport(ride) {
      <button class="btn primary" id="dl">Download file</button>
      ${canShare ? '<button class="btn" id="sh">Share or save to Files</button>' : ''}
      <button class="btn" id="cp">Copy file contents</button>
+     <button class="btn" id="csv">Download ride log (CSV)</button>
      <button class="btn" id="x">Close</button>`,
     (sheet) => {
       sheet.querySelector('#dl').onclick = () => {
@@ -39,6 +41,7 @@ export function openExport(ride) {
           toast('Copy was blocked by the browser');
         }
       };
+      sheet.querySelector('#csv').onclick = () => download(name.replace(/\.tcx$/, '.csv'), buildCsv(ride), 'text/csv');
       sheet.querySelector('#x').onclick = () => ctx.closeSheet();
     },
   );

@@ -30,6 +30,11 @@ export function mount(root) {
       ${num('rampStart', 'Ramp start (W)', s.rampStart, 'min="40" max="300" step="5"')}
       ${num('rampStep', 'Ramp step (W per min)', s.rampStep, 'min="5" max="40" step="5"')}
     </div>
+    <div class="sect">Feel</div>
+    <div class="panel" style="padding:6px 16px">
+      ${num('momentum', 'Momentum', s.momentum, 'min="0.2" max="1" step="0.1"', '1 = real road, lower = speed reacts faster. Display only')}
+      ${num('lowCad', 'Low cadence limit (rpm)', s.lowCad, 'min="20" max="70" step="5"', 'Target power eases off if cadence stays below this')}
+    </div>
     <div class="sect">Diagnostics</div>
     <button class="btn" id="log" style="flex:none">Trainer log</button>
     <button class="btn" id="wipe" style="flex:none">Delete all saved data</button>
@@ -51,6 +56,8 @@ export function mount(root) {
   bind('coolW', 'coolW');
   bind('rampStart', 'rampStart', (v) => v || 100);
   bind('rampStep', 'rampStep', (v) => v || 20);
+  bind('momentum', 'momentum', (v) => Math.min(1, Math.max(0.2, v || 0.5)));
+  bind('lowCad', 'lowCad', (v) => Math.min(70, Math.max(20, v || 40)));
   $(root, '#pos').onchange = (e) => save({ position: e.target.value });
   $(root, '#bike').onchange = async (e) => {
     await save({ bikeId: e.target.value });

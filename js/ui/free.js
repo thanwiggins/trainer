@@ -23,6 +23,7 @@ export function mount(root) {
     <div class="hdr"><div style="display:flex;align-items:center;gap:6px"><button class="back" id="back" aria-label="Back">${BACK}</button><h1>Free Ride</h1></div><div class="clock" id="clk">00:00</div></div>
     <div class="seg" id="tabs"><button data-m="sim">Slope</button><button data-m="erg">Target power</button><button data-m="res">Resistance</button></div>
     <div class="panel" id="ctl" style="display:flex;flex-direction:column;gap:14px"></div>
+    <div class="banner" id="ease"><span>Easing off. Spin up to bring the power back.</span></div>
     <div class="grid3">${tile('Power', 'pw', { big: 34, color: 'var(--red)' })}${tile('Cadence', 'cd', { big: 34, color: 'var(--cyan)' })}${tile('Speed', 'sp', { big: 34 })}</div>
     <div class="chart flex"><div class="lbl">LAST 5 MIN</div>${last5Markup({ style: 'top:30px;height:calc(100% - 38px)' })}</div>
     <div class="grid3">${tile('Avg power', 'av', { unit: 'W' })}${tile('Distance', 'di', { unit: 'mi', value: '0.0' })}${tile('Energy', 'kj', { unit: 'kJ', value: '0' })}</div>
@@ -111,6 +112,7 @@ export function mount(root) {
   function attach() {
     paint(session.snap());
     off.push(session.on('second', paint));
+    off.push(session.on('ease', (on) => $(root, '#ease').classList.toggle('show', on)));
     off.push(session.on('gap', (s) => toast(`App was in the background for ${Math.round(s)} s`)));
   }
   function paint(s) {
@@ -118,6 +120,8 @@ export function mount(root) {
     setText($(root, '#pw'), num(s.p3));
     setText($(root, '#cd'), num(s.cadence));
     setText($(root, '#sp'), num(mpsToMph(s.speed), 1));
+    setText($(root, '#sp').closest('.tile').querySelector('.lbl'), s.mode === 'sim' ? 'Speed' : 'Flat speed');
+    $(root, '#ease').classList.toggle('show', !!s.easing);
     setText($(root, '#av'), num(s.avgP));
     setText($(root, '#di'), num(mToMi(s.dist), 1));
     setText($(root, '#kj'), num(s.kj));
