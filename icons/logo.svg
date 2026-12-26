@@ -1,7 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<rect x="-20" y="-20" width="280" height="200" fill="#0B0D10"/>
-<path d="M8 140 L85 48 L112 80 L142 36 L232 140" stroke="#db0000" stroke-width="5"/>
-<path d="M128.4 56 L138 62 L145 54 L152 62 L159.3 56" stroke="#db0000" stroke-width="4"/>
-<g stroke="#0B0D10" stroke-width="13"><circle cx="82" cy="118" r="22"/><circle cx="158" cy="118" r="22"/><path d="M82 118 L112 118 L102 88 L146 88 L112 118 M146 88 L158 118 M102 88 L82 118 M146 88 L150 76 L160 76 M95 84 L109 84 M102 88 L102 84"/></g>
-<g stroke="#E8ECEF" stroke-width="5"><circle cx="82" cy="118" r="22"/><circle cx="158" cy="118" r="22"/><path d="M82 118 L112 118 L102 88 L146 88 L112 118 M146 88 L158 118 M102 88 L82 118 M146 88 L150 76 L160 76 M95 84 L109 84 M102 88 L102 84"/></g>
+<!-- The browser-tab icon. The background is transparent: the gap between the
+     bike and the mountain is cut out of the mountain (the mask), not painted,
+     and the bike is light on a dark tab bar and dark on a light one. -->
+<style>
+  .bike { stroke: #E8ECEF; }
+  @media (prefers-color-scheme: light) { .bike { stroke: #1B2128; } }
+</style>
+<defs>
+  <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="160">
+    <rect width="240" height="160" fill="#fff"/>
+    <g stroke="#000" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><circle cx="82" cy="118" r="22"/><circle cx="158" cy="118" r="22"/><path d="M82 118 L112 118 L102 88 L146 88 L112 118 M146 88 L158 118 M102 88 L82 118 M146 88 L150 76 L160 76 M95 84 L109 84 M102 88 L102 84"/></g>
+  </mask>
+</defs>
+<g mask="url(#gap)">
+  <path d="M8 140 L85 48 L112 80 L142 36 L232 140" stroke="#db0000" stroke-width="5"/>
+  <path d="M128.4 56 L138 62 L145 54 L152 62 L159.3 56" stroke="#db0000" stroke-width="4"/>
+</g>
+<g class="bike" stroke-width="5"><circle cx="82" cy="118" r="22"/><circle cx="158" cy="118" r="22"/><path d="M82 118 L112 118 L102 88 L146 88 L112 118 M146 88 L158 118 M102 88 L82 118 M146 88 L150 76 L160 76 M95 84 L109 84 M102 88 L102 84"/></g>
 </svg>
