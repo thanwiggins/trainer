@@ -1,4 +1,5 @@
-// Route Ride: import GPX, pick a route, ride it with grade sent to the trainer.
+// Simulated Route: import GPX, pick a route, ride it with grade sent to the trainer. The ride is
+// named "Simulated Route · <route name>" so the TCX says its kind (and Cima reads it from there).
 import { ctx } from '../ctx.js';
 import { store } from '../core/store.js';
 import { parseGpx, buildRoute, fitMap, profile } from '../core/route.js';
@@ -23,7 +24,7 @@ export async function mount(root, param) {
 async function selectView(root) {
   const routes = (await store.all('routes')).sort((a, b) => b.addedMs - a.addedMs);
   root.innerHTML = `<section class="screen scroll">
-    <div class="hdr"><div style="display:flex;align-items:center;gap:6px"><button class="back" id="back" aria-label="Back">${BACK}</button><h1>Route Ride</h1></div></div>
+    <div class="hdr"><div style="display:flex;align-items:center;gap:6px"><button class="back" id="back" aria-label="Back">${BACK}</button><h1>Simulated Route</h1></div></div>
     <div class="panel">
       <div style="font-size:15px;font-weight:600">Import a GPX route</div>
       <div style="font-size:13px;color:var(--muted);margin:6px 0 14px;line-height:1.45">On RideWithGPS, open a route, choose Export, then GPX Track. Pick the downloaded file here.</div>
@@ -117,7 +118,7 @@ function rideView(root, route, existing) {
       bar.innerHTML = '<button class="btn primary" id="start">Start ride</button>';
       $(root, '#start').onclick = () => {
         if (!ensureTrainer()) return;
-        session = ctx.begin({ kind: 'route', name: route.name, route });
+        session = ctx.begin({ kind: 'route', name: `Simulated Route · ${route.name}`, route });
         attach();
         renderBar();
       };

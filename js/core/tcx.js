@@ -2,6 +2,35 @@
 const esc = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 const iso = (ms) => new Date(ms).toISOString();
 
+// Cima's own block in the Activity's Extensions (the TCX schema lets any other namespace in there,
+// and readers that don't know it skip it). Cima reads it on import to preset the ride's kind and,
+// on a test, its FTP result:
+//   <cima:Ride><cima:Kind>FTP Test</cima:Kind><cima:Protocol>Ramp</cima:Protocol>
+//     <cima:FtpResult>194</cima:FtpResult><cima:FtpEffort>259</cima:FtpEffort></cima:Ride>
+// Kind is one of FTP Test, Interval Training, Conditioning, Simulated Route. FtpEffort is the
+// number the result was figured from: the best minute (Ramp), the hour's average (Coggan) or the
+// better 8-minute effort (CTS). A ride from before kinds (a plain Free Ride) has no block.
+export const CIMA_NS = 'https://thanwiggins.github.io/trainer/tcx/1';
+const PROTOCOLS = { ramp: 'Ramp', coggan: 'Coggan', cts: 'CTS Field' };
+const KINDS = { interval: 'Interval Training', conditioning: 'Conditioning', route: 'Simulated Route' };
+
+/** The ride's kind as Cima names it, or null for a ride from before kinds. */
+export function cimaKind(ride) {
+  return PROTOCOLS[ride.kind] ? 'FTP Test' : KINDS[ride.kind] || null;
+}
+
+function cimaXml(ride) {
+  const kind = cimaKind(ride);
+  if (!kind) return '';
+  let x = `<cima:Kind>${esc(kind)}</cima:Kind>`;
+  if (PROTOCOLS[ride.kind]) {
+    x += `<cima:Protocol>${PROTOCOLS[ride.kind]}</cima:Protocol>`;
+    const r = ride.result;
+    if (r && r.ok) x += `<cima:FtpResult>${Math.round(r.ftp)}</cima:FtpResult><cima:FtpEffort>${Math.round(r.value)}</cima:FtpEffort>`;
+  }
+  return `<Extensions><cima:Ride xmlns:cima="${CIMA_NS}">${x}</cima:Ride></Extensions>`;
+}
+
 /**
  * ride = {
  *   name, startMs,
@@ -87,6 +116,7 @@ export function buildTcx(ride) {
     `<Notes>${esc(ride.name)}</Notes>` +
     '<Creator xsi:type="Device_t"><Name>Cima Trainer</Name><UnitId>0</UnitId><ProductID>0</ProductID>' +
     '<Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor><BuildMajor>0</BuildMajor><BuildMinor>0</BuildMinor></Version></Creator>' +
+    cimaXml(ride) +
     '</Activity></Activities></TrainingCenterDatabase>\n'
   );
 }
@@ -96,5 +126,9 @@ export function tcxFilename(ride) {
   const d = new Date(ride.startMs);
   const p = (x) => String(x).padStart(2, '0');
   const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}`;
-  return `Cima Trainer ${stamp} ${ride.name}.tcx`.replace(/[^A-Za-z0-9 ._-]/g, '');
+  // "Simulated Route · Kolob Canyon" becomes "Simulated Route - Kolob Canyon" in the file name.
+  return `Cima Trainer ${stamp} ${ride.name}.tcx`
+    .replace(/\s*·\s*/g, ' - ')
+    .replace(/[^A-Za-z0-9 ._-]/g, '')
+    .replace(/\s+/g, ' ');
 }

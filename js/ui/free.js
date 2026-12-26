@@ -1,4 +1,8 @@
-// Free Ride: slope (simulation), target power (ERG) or resistance.
+// Interval Training and Conditioning (#/free/interval, #/free/conditioning): slope (simulation),
+// target power (ERG) or resistance. They differ in name (which goes in the TCX, so Cima knows the
+// kind), the control they open on, and laps: Interval Training marks Work and Rest laps (Work 1,
+// Rest 1, …) where Conditioning has a plain Lap button. `free` is a Free Ride started before the
+// kinds existed, kept so it can still be resumed.
 import { ctx } from '../ctx.js';
 import { $, $$, setText, num, tile, confirmTap, toast } from './dom.js';
 import { last5Markup, paintLast5 } from './charts.js';
@@ -7,10 +11,19 @@ import { ensureTrainer } from './connect.js';
 
 const BACK = '<svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="#E8ECEF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2 L2 8 L8 14"/></svg>';
 
-export function mount(root) {
+const RIDES = {
+  interval: { name: 'Interval Training', mode: 'erg' },
+  conditioning: { name: 'Conditioning', mode: 'sim' },
+  free: { name: 'Free Ride', mode: 'sim' },
+};
+
+export function mount(root, param) {
+  const kind = RIDES[param] ? param : ctx.rideActive && ctx.session.kind === 'free' ? 'free' : 'conditioning';
+  const R = RIDES[kind];
+  const intervals = kind === 'interval';
   const ftp = ctx.settings.ftp;
-  const ui = { mode: 'sim', slope: 0, watts: ftp ? Math.round((ftp * 0.6) / 5) * 5 : 150, res: 40 };
-  let session = ctx.rideActive && ctx.session.kind === 'free' ? ctx.session : null;
+  const ui = { mode: R.mode, slope: 0, watts: ftp ? Math.round((ftp * 0.6) / 5) * 5 : 150, res: 40 };
+  let session = ctx.rideActive && ctx.session.kind === kind ? ctx.session : null;
   if (session) {
     const c = session.control;
     ui.mode = c.mode;
@@ -20,7 +33,7 @@ export function mount(root) {
   }
 
   root.innerHTML = `<section class="screen">
-    <div class="hdr"><div style="display:flex;align-items:center;gap:6px"><button class="back" id="back" aria-label="Back">${BACK}</button><h1>Free Ride</h1></div><div class="clock" id="clk">00:00</div></div>
+    <div class="hdr"><div style="display:flex;align-items:center;gap:6px;min-width:0"><button class="back" id="back" aria-label="Back">${BACK}</button><div style="min-width:0"><h1 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${R.name}</h1>${intervals ? '<div class="sub" id="lapnm">Warm-up</div>' : ''}</div></div><div class="clock" id="clk">00:00</div></div>
     <div class="seg" id="tabs"><button data-m="sim">Slope</button><button data-m="erg">Target power</button><button data-m="res">Resistance</button></div>
     <div class="panel" id="ctl" style="display:flex;flex-direction:column;gap:14px"></div>
     <div class="banner" id="ease"><span>Easing off. Spin up to bring the power back.</span></div>
@@ -80,21 +93,29 @@ export function mount(root) {
       bar.innerHTML = '<button class="btn primary" id="start">Start ride</button>';
       $(root, '#start').onclick = () => {
         if (!ensureTrainer()) return;
-        session = ctx.begin({ kind: 'free', name: 'Free Ride', control: control() });
+        session = ctx.begin({ kind, name: R.name, control: control() });
         attach();
         renderBar();
       };
       return;
     }
-    bar.innerHTML = `<button class="btn" id="pause">${session.state === 'paused' ? 'Resume' : 'Pause'}</button><button class="btn" id="lap">Lap</button><button class="btn primary" id="fin" style="flex:1.3">Finish ride</button>`;
+    // Interval Training's lap button says which lap a tap starts: Work from the warm-up or a rest, Rest from a work interval.
+    const lapLabel = intervals ? (session.inWork ? 'Rest' : 'Work') : 'Lap';
+    bar.innerHTML = `<button class="btn" id="pause">${session.state === 'paused' ? 'Resume' : 'Pause'}</button><button class="btn${intervals && !session.inWork ? ' primary' : ''}" id="lap">${lapLabel}</button><button class="btn primary" id="fin" style="flex:1.3">Finish ride</button>`;
     $(root, '#pause').onclick = () => {
       if (session.state === 'paused') session.resume();
       else session.pause();
       renderBar();
     };
     $(root, '#lap').onclick = () => {
-      session.lap();
-      toast('Lap marked');
+      if (!intervals) {
+        session.lap();
+        toast('Lap marked');
+        return;
+      }
+      toast(session.toggleWork());
+      renderBar();
+      paintLap();
     };
     confirmTap($(root, '#fin'), 'Tap again to finish', finish);
   }
@@ -115,8 +136,15 @@ export function mount(root) {
     off.push(session.on('ease', (on) => $(root, '#ease').classList.toggle('show', on)));
     off.push(session.on('gap', (s) => toast(`App was in the background for ${Math.round(s)} s`)));
   }
+  // Interval Training: the current lap and how long it has run, e.g. "Work 2 · 1:23".
+  function paintLap() {
+    if (!intervals || !session) return;
+    const lap = session.laps[session.laps.length - 1];
+    setText($(root, '#lapnm'), `${lap.name} · ${clock(session.rec.power.length - lap.start)}`);
+  }
   function paint(s) {
     setText($(root, '#clk'), clock(s.t));
+    paintLap();
     setText($(root, '#pw'), num(s.p3));
     setText($(root, '#cd'), num(s.cadence));
     setText($(root, '#sp'), num(mpsToMph(s.speed), 1));

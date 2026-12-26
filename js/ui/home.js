@@ -8,7 +8,17 @@ const CHEV = '<svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke
 
 const item = (id, title, sub) => `<button class="menu-btn" id="${id}"><span><span class="t">${title}</span><span class="s">${sub}</span></span>${CHEV}</button>`;
 
-const SESSION_ROUTE = { free: 'free', route: 'route/live', ramp: 'test/ramp', coggan: 'test/coggan', cts: 'test/cts' };
+// Where a ride in progress resumes. The kinds match Cima's Training kinds (FTP Test is the three
+// tests); `free` is a Free Ride started before the kinds, still resumable after an update.
+const SESSION_ROUTE = {
+  interval: 'free/interval',
+  conditioning: 'free/conditioning',
+  free: 'free',
+  route: 'route/live',
+  ramp: 'test/ramp',
+  coggan: 'test/coggan',
+  cts: 'test/cts',
+};
 
 export async function mount(root) {
   root.innerHTML = `<section class="screen home">
@@ -16,9 +26,10 @@ export async function mount(root) {
     <div class="hero">${LOGO_SVG('#E8ECEF', '#db0000', '#0B0D10', 270, 180)}<h1 class="brand">Cima Trainer</h1></div>
     <div id="notice"></div>
     <div class="menu">
-      ${item('m-route', 'Route Ride', 'Follow a GPX route')}
-      ${item('m-free', 'Free Ride', 'Slope, target power or resistance')}
       ${item('m-ftp', 'FTP Test', 'Ramp, Coggan or CTS Field')}
+      ${item('m-int', 'Interval Training', 'Work and Rest laps, target power')}
+      ${item('m-con', 'Conditioning', 'Slope, target power or resistance')}
+      ${item('m-route', 'Simulated Route', 'Follow a GPX route')}
       ${item('m-hist', 'Ride History', 'Saved rides and TCX downloads')}
     </div>
     <button class="link" id="m-set">Settings</button>
@@ -33,7 +44,8 @@ export async function mount(root) {
   const offT = ctx.on('trainer', paintPill);
   $(root, '#pill').onclick = () => openConnect();
   $(root, '#m-route').onclick = () => ctx.nav('route');
-  $(root, '#m-free').onclick = () => ctx.nav('free');
+  $(root, '#m-int').onclick = () => ctx.nav('free/interval');
+  $(root, '#m-con').onclick = () => ctx.nav('free/conditioning');
   $(root, '#m-ftp').onclick = () => ctx.nav('ftp');
   $(root, '#m-hist').onclick = () => ctx.nav('history');
   $(root, '#m-set').onclick = () => ctx.nav('settings');
@@ -44,7 +56,7 @@ export async function mount(root) {
   const s = ctx.session;
   if (ctx.rideActive) {
     notice.innerHTML = `<div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="lbl">Ride in progress</div><div class="num" id="rt" style="font-size:24px;margin-top:2px">${clock(s.t)}</div></div><button class="btn primary" id="resume" style="flex:none;width:120px;height:44px">Resume</button></div>`;
-    $(root, '#resume').onclick = () => ctx.nav(SESSION_ROUTE[s.kind] || 'free');
+    $(root, '#resume').onclick = () => ctx.nav(SESSION_ROUTE[s.kind] || 'free/conditioning');
     tick = setInterval(() => setText($(root, '#rt'), clock(s.t)), 1000);
   } else {
     const draft = await kvGet('draft').catch(() => null);

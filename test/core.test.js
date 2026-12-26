@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { RollingWindow, bestRolling, NormalizedPower, downsample, cleanPower, mean } from '../js/core/signal.js';
 import { solveSpeed, SpeedModel, resistForce } from '../js/core/physics.js';
 import { parseGpx, buildRoute, gradeAt, eleAt, fitMap } from '../js/core/route.js';
 import { rampResult, cogganResult, ctsResult, TestRunner } from '../js/core/ftp.js';
-import { buildTcx, tcxFilename } from '../js/core/tcx.js';
+import { buildTcx, tcxFilename, cimaKind } from '../js/core/tcx.js';
 import { parseIndoorBikeData, Cmd, parseResponse } from '../js/ble/ftms-protocol.js';
 import { Session } from '../js/core/session.js';
 import { SimTrainer } from '../js/ble/simulator.js';
@@ -259,12 +261,15 @@ test('Session on the simulator: records a ride and builds valid TCX', () => {
   for (let i = 0; i < 60; i++) s.step();
   const ride = s.toRide();
   const xml = buildTcx(ride);
-  writeFileSync('/tmp/cima-sample.tcx', xml);
+  writeFileSync(join(tmpdir(), 'cima-sample.tcx'), xml);
   assert.ok(xml.startsWith('<?xml'));
   assert.equal((xml.match(/<Lap /g) || []).length, 2);
   assert.equal((xml.match(/<Trackpoint>/g) || []).length, 360);
   assert.ok(/<ns3:Watts>\d+<\/ns3:Watts>/.test(xml));
   assert.ok(tcxFilename(ride).endsWith('Free Ride.tcx'));
+  // A Free Ride from before the kinds has no Cima block, so Cima leaves its kind for the rider.
+  assert.equal(cimaKind(ride), null);
+  assert.ok(!xml.includes('cima:'));
 });
 
 test('Session ERG test run end-to-end on the simulator (ramp)', () => {
@@ -286,7 +291,12 @@ test('Session ERG test run end-to-end on the simulator (ramp)', () => {
   const ride = s.toRide();
   assert.ok(ride.laps.length >= 3, 'laps for warm-up, ramp, cool-down');
   assert.ok(ride.result.ok);
-  writeFileSync('/tmp/cima-ramp.tcx', buildTcx(ride));
+  const xml = buildTcx(ride);
+  writeFileSync(join(tmpdir(), 'cima-ramp.tcx'), xml);
+  // Cima's block carries the kind, the protocol and the result the TCX doesn't otherwise hold.
+  assert.ok(xml.includes('<cima:Kind>FTP Test</cima:Kind><cima:Protocol>Ramp</cima:Protocol>'));
+  assert.ok(xml.includes(`<cima:FtpResult>${res.ftp}</cima:FtpResult><cima:FtpEffort>${Math.round(res.value)}</cima:FtpEffort>`));
+  assert.ok(xml.indexOf('</Creator><Extensions><cima:Ride ') > 0, 'the block follows Creator, as the schema orders them');
 });
 
 test('Session on a route follows the grade and stops at the end', () => {
@@ -343,4 +353,58 @@ test('spiral catch eases the target when cadence collapses and recovers', () => 
   const r = s.toRide().rec;
   assert.equal(r.mode.length, r.power.length);
   assert.equal(r.mode[0], 'erg');
+});
+
+test('Interval Training: Work and Rest laps alternate and land in the TCX with its kind', () => {
+  const trainer = new SimTrainer({ riderMax: 270 });
+  const s = new Session({ trainer, phys: PHYS, kind: 'interval', name: 'Interval Training' });
+  s.startMs = Date.now();
+  s.state = 'running';
+  s.setControl({ mode: 'erg', watts: 120 });
+  for (let i = 0; i < 60; i++) s.step();
+  assert.equal(s.inWork, false);
+  const names = [];
+  for (let k = 0; k < 2; k++) {
+    names.push(s.toggleWork());
+    assert.equal(s.inWork, true);
+    for (let i = 0; i < 30; i++) s.step();
+    names.push(s.toggleWork());
+    for (let i = 0; i < 20; i++) s.step();
+  }
+  assert.deepEqual(names, ['Work 1', 'Rest 1', 'Work 2', 'Rest 2']);
+  const ride = s.toRide();
+  const xml = buildTcx(ride);
+  const laps = [...xml.matchAll(/<\/Track><Notes>([^<]*)<\/Notes>/g)].map((m) => m[1]);
+  assert.deepEqual(laps, ['Warm-up', 'Work 1', 'Rest 1', 'Work 2', 'Rest 2']);
+  assert.ok(xml.includes('<cima:Kind>Interval Training</cima:Kind></cima:Ride>'), 'no FTP fields on a ride that is not a test');
+  assert.ok(tcxFilename(ride).endsWith('Interval Training.tcx'));
+});
+
+test('a lap marked in the same second renames the last lap instead of leaving an empty one', () => {
+  const trainer = new SimTrainer({ riderMax: 270 });
+  const s = new Session({ trainer, phys: PHYS, kind: 'interval', name: 'Interval Training' });
+  s.state = 'running';
+  assert.equal(s.toggleWork(), 'Work 1');
+  assert.deepEqual(s.laps, [{ start: 0, name: 'Work 1' }]);
+  for (let i = 0; i < 5; i++) s.step();
+  s.toggleWork();
+  assert.equal(s.toggleWork(), 'Work 2');
+  assert.deepEqual(s.laps.map((l) => l.name), ['Work 1', 'Work 2']);
+});
+
+test('Simulated Route and Conditioning say their kind; the file name keeps the route', () => {
+  const pts = [];
+  for (let i = 0; i <= 30; i++) pts.push({ lat: 40 + i * 0.0001, lon: -105.3, ele: 1600 + i * 0.5 });
+  const route = buildRoute(parseGpx(gpx(pts)));
+  const trainer = new SimTrainer({ riderMax: 300 });
+  const s = new Session({ trainer, phys: PHYS, kind: 'route', name: 'Simulated Route · Kolob Canyon', route });
+  s.state = 'running';
+  s.startMs = Date.now();
+  for (let i = 0; i < 40; i++) s.step();
+  const ride = s.toRide();
+  assert.equal(cimaKind(ride), 'Simulated Route');
+  assert.ok(buildTcx(ride).includes('<Notes>Simulated Route · Kolob Canyon</Notes>'));
+  assert.ok(tcxFilename(ride).endsWith(' Simulated Route - Kolob Canyon.tcx'), tcxFilename(ride));
+  assert.equal(cimaKind({ kind: 'conditioning' }), 'Conditioning');
+  assert.equal(cimaKind({ kind: 'cts' }), 'FTP Test');
 });

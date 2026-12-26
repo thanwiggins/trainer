@@ -31,7 +31,8 @@ export class Session {
 
     this.rec = { wall: [], power: [], cad: [], speed: [], dist: [], grade: [], mode: [], target: [] };
     if (this.route) Object.assign(this.rec, { alt: [], lat: [], lon: [] });
-    this.laps = [{ start: 0, name: this.runner ? this.runner.seg.label : this.name }];
+    // Interval Training opens on its warm-up; Work and Rest laps follow (toggleWork).
+    this.laps = [{ start: 0, name: this.runner ? this.runner.seg.label : this.kind === 'interval' ? 'Warm-up' : this.name }];
 
     this.model = new SpeedModel(this.phys);
     this.stats = new RunningStats();
@@ -83,7 +84,27 @@ export class Session {
     if (this.state === 'paused') this.state = 'running';
   }
   lap(name) {
-    if (this.rec.power.length) this.laps.push({ start: this.rec.power.length, name: name || `Lap ${this.laps.length + 1}` });
+    const at = this.rec.power.length;
+    const last = this.laps[this.laps.length - 1];
+    // A lap marked in the same second as the last one renames it rather than leaving an empty lap.
+    if (last.start === at) last.name = name || last.name;
+    else this.laps.push({ start: at, name: name || `Lap ${this.laps.length + 1}` });
+  }
+
+  /** Interval Training: true while the current lap is a Work lap. */
+  get inWork() {
+    return /^Work \d+$/.test(this.laps[this.laps.length - 1].name);
+  }
+
+  /**
+   * Interval Training: start the next Work or Rest lap, alternating (Rest n follows Work n), so
+   * the TCX names every work interval and Cima can count them. Returns the new lap's name.
+   */
+  toggleWork() {
+    const work = this.laps.filter((l) => /^Work \d+$/.test(l.name)).length;
+    const name = this.inWork ? `Rest ${work}` : `Work ${work + 1}`;
+    this.lap(name);
+    return name;
   }
   finish() {
     if (this.state === 'done') return;
