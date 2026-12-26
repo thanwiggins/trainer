@@ -305,3 +305,42 @@ test('Session on a route follows the grade and stops at the end', () => {
   assert.ok(s.rec.lat.length === s.rec.power.length);
   assert.ok(s.stats.climb > 20);
 });
+
+test('momentum lowers inertia without changing steady-state speed', () => {
+  const slow = new SpeedModel({ ...PHYS, momentum: 1 });
+  const snappy = new SpeedModel({ ...PHYS, momentum: 0.5 });
+  let a, b;
+  for (let i = 0; i < 20; i++) { a = slow.step(200, 0, 1); b = snappy.step(200, 0, 1); }
+  assert.ok(b > a, 'snappy model gets up to speed sooner');
+  for (let i = 0; i < 600; i++) { a = slow.step(200, 0, 1); b = snappy.step(200, 0, 1); }
+  assert.ok(Math.abs(a - b) < 0.05);
+  const c1 = slow.step(0, 0, 1); const c2 = snappy.step(0, 0, 1);
+  for (let i = 0; i < 20; i++) { slow.step(0, 0, 1); snappy.step(0, 0, 1); }
+  assert.ok(snappy.v < slow.v, 'snappy model coasts down sooner');
+});
+
+test('spiral catch eases the target when cadence collapses and recovers', () => {
+  const sent = [];
+  let cad = 80;
+  const trainer = { latest: () => ({ power: 150, cadence: cad, ts: Date.now() }), setErg: (w) => sent.push(w), setSim() {}, setResistance() {} };
+  const s = new Session({ trainer, phys: { ...PHYS, lowCad: 40 }, kind: 'free', name: 'Free Ride' });
+  const ev = [];
+  s.on('ease', (e) => ev.push(e));
+  s.startMs = Date.now();
+  s.state = 'running';
+  s.setControl({ mode: 'erg', watts: 200 });
+  for (let i = 0; i < 5; i++) s.step();
+  assert.equal(s.ergCur, 200);
+  cad = 30;
+  for (let i = 0; i < 6; i++) s.step();
+  assert.deepEqual(ev, [true]);
+  assert.equal(s.ergCur, 100);
+  cad = 80;
+  for (let i = 0; i < 4; i++) s.step();
+  assert.deepEqual(ev, [true, false]);
+  for (let i = 0; i < 15; i++) s.step();
+  assert.equal(s.ergCur, 200);
+  const r = s.toRide().rec;
+  assert.equal(r.mode.length, r.power.length);
+  assert.equal(r.mode[0], 'erg');
+});
