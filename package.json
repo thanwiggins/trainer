@@ -1,0 +1,11 @@
+{
+  "name": "cima-trainer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Free smart-trainer app for the phone browser: FTP tests, route rides, TCX export.",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}
