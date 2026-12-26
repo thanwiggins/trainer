@@ -39,7 +39,8 @@ export class SpeedModel {
   }
   step(P, grade, dt = 1) {
     const { mass, eff } = this.pr;
-    const meff = mass + 0.5; // small allowance for wheel rotational inertia
+    // momentum 1 = real-road inertia; lower = snappier (speed follows power sooner, coasts down sooner)
+    const meff = mass * (this.pr.momentum ?? 1) + 0.5;
     const n = Math.max(1, Math.ceil(dt / 0.25));
     const h = dt / n;
     let E = 0.5 * meff * this.v * this.v;

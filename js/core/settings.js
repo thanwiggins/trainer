@@ -28,6 +28,8 @@ export const DEFAULTS = {
   coolW: null,
   rampStart: 100,
   rampStep: 20,
+  momentum: 0.5, // 1 = real-road inertia, lower = snappier displayed speed
+  lowCad: 40, // rpm: below this in Target power the trainer eases off (spiral-of-death catch)
 };
 
 export async function loadSettings() {
@@ -42,7 +44,7 @@ export const currentBike = (s) => s.bikes.find((b) => b.id === s.bikeId) || s.bi
 export function physicsFor(s) {
   const mass = lbToKg(s.riderLb + s.kitLb + currentBike(s).lb);
   const cda = POSITIONS[s.position]?.cda ?? 0.32;
-  return { mass, cda, crr: s.crr, rho: s.rho, eff: s.eff, cw: windCoeff(s.rho, cda) };
+  return { mass, cda, crr: s.crr, rho: s.rho, eff: s.eff, cw: windCoeff(s.rho, cda), momentum: s.momentum, lowCad: s.lowCad };
 }
 
 const to5 = (w) => Math.round(w / 5) * 5;

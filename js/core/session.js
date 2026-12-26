@@ -8,6 +8,9 @@ import { clamp } from './units.js';
 const CHART_LEN = 300;
 const MAX_ERG_STEP = 10; // W per second, eases target changes so the trainer does not lurch
 const MAX_GRADE_SLEW = 1; // % per second on route rides
+const EASE_DOWN_STEP = 40; // W per second when easing off a stalled target
+const EASE_FACTOR = 0.5; // eased target as a share of the real one
+const EASE_MIN_W = 40;
 
 export class Session {
   /**
@@ -26,7 +29,7 @@ export class Session {
     this.warp = o.trainer.warp || 1;
     this.control = o.control || { mode: 'sim', grade: 0 };
 
-    this.rec = { wall: [], power: [], cad: [], speed: [], dist: [] };
+    this.rec = { wall: [], power: [], cad: [], speed: [], dist: [], grade: [], mode: [], target: [] };
     if (this.route) Object.assign(this.rec, { alt: [], lat: [], lon: [] });
     this.laps = [{ start: 0, name: this.runner ? this.runner.seg.label : this.name }];
 
@@ -51,6 +54,9 @@ export class Session {
     this._timer = null;
     this._routeEnded = false;
     this.ergCur = null;
+    this.easing = false; // spiral-of-death catch active
+    this._low = 0;
+    this._ok = 0;
     this.sent = { mode: null, grade: null, at: 0, res: null };
     this.listeners = {};
   }
@@ -141,6 +147,7 @@ export class Session {
     } else {
       this.grade = want.mode === 'sim' ? want.grade || 0 : 0;
     }
+    this._spiral(want, p, c, stale);
     this.speed = this.model.step(p ?? 0, this.grade, 1);
     this.dist += this.speed;
     if (this.route) this.dist = Math.min(this.dist, this.route.total);
@@ -151,6 +158,9 @@ export class Session {
     this.rec.cad.push(c);
     this.rec.speed.push(this.speed);
     this.rec.dist.push(this.dist);
+    this.rec.grade.push(Math.round(this.grade * 10) / 10);
+    this.rec.mode.push(want.mode);
+    this.rec.target.push(want.mode === 'erg' ? this.ergCur ?? want.watts : want.mode === 'res' ? want.pct : null);
     if (this.route) {
       this.rec.alt.push(alt);
       this.rec.lat.push(latAt(this.route, this.dist));
@@ -180,6 +190,46 @@ export class Session {
     this.phaseTarget.push(this.sent.mode === 'erg' ? this.sent.watts : null);
     if (this.t % 15 === 0 && this.onDraft) this.onDraft(this.toRide());
     this.emit('second', this.snap());
+  }
+
+  /**
+   * Spiral-of-death catch. In target-power (ERG) the trainer raises resistance to hold watts, so if
+   * cadence sags the load climbs and cadence falls further. When cadence stays below the threshold
+   * for 3 s (or power sits well under target at low cadence) the target drops to half until the
+   * rider is spinning again, then climbs back at the normal easing rate. The Ramp Test's test phase
+   * has its own failure rules and is left alone.
+   */
+  _spiral(want, p, c, stale) {
+    const exempt = this.runner && this.runner.kind === 'ramp' && this.runner.phase === 'test';
+    if (want.mode !== 'erg' || exempt || stale || this.state !== 'running') {
+      this._low = 0;
+      this._ok = 0;
+      if (this.easing) {
+        this.easing = false;
+        this.emit('ease', false);
+      }
+      return;
+    }
+    const thr = this.phys.lowCad ?? 40;
+    const goal = Math.round(want.watts);
+    if (!this.easing) {
+      const cadLow = c != null && c < thr;
+      const pLow = p != null && p < 0.7 * goal && c != null && c < thr + 15;
+      this._low = cadLow || pLow ? this._low + 1 : 0;
+      if (this._low >= 3) {
+        this.easing = true;
+        this._low = 0;
+        this._ok = 0;
+        this.emit('ease', true);
+      }
+    } else {
+      this._ok = c != null && c >= thr + 10 ? this._ok + 1 : 0;
+      if (this._ok >= 3) {
+        this.easing = false;
+        this._ok = 0;
+        this.emit('ease', false);
+      }
+    }
   }
 
   _runnerEvents(events) {
@@ -217,9 +267,10 @@ export class Session {
     const tr = this.trainer;
     const now = Date.now();
     if (want.mode === 'erg') {
-      const goal = Math.round(want.watts);
+      let goal = Math.round(want.watts);
+      if (this.easing) goal = Math.min(goal, Math.max(EASE_MIN_W, Math.round(goal * EASE_FACTOR)));
       if (this.sent.mode !== 'erg' || this.ergCur == null) this.ergCur = goal;
-      else this.ergCur += clamp(goal - this.ergCur, -MAX_ERG_STEP, MAX_ERG_STEP);
+      else this.ergCur += clamp(goal - this.ergCur, this.easing ? -EASE_DOWN_STEP : -MAX_ERG_STEP, MAX_ERG_STEP);
       if (force || this.sent.mode !== 'erg' || this.sent.watts !== this.ergCur) {
         tr.setErg(this.ergCur);
         this.sent = { mode: 'erg', watts: this.ergCur, at: now };
@@ -253,6 +304,8 @@ export class Session {
       speed: this.speed,
       dist: this.dist,
       grade: this.grade,
+      mode: this._desired().mode,
+      easing: this.easing,
       avgP: st.avg,
       avg30: st.avg30,
       kj: st.kj,
