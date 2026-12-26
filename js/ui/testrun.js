@@ -25,7 +25,7 @@ export function mount(root, kind) {
     <div class="phases" id="phases"></div>
     <div class="banner" id="ease"><span>Easing off. Spin up to bring the power back.</span></div>
     <div class="banner" id="banner"><span id="bmsg"></span><button id="keep">Keep going</button></div>
-    <div id="body" style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"></div>
+    <div id="body" class="fill" style="display:flex;flex-direction:column;gap:12px"></div>
     <div class="btns" id="bar"></div>
   </section>`;
 

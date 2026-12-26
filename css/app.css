@@ -27,6 +27,13 @@ body.home .wm { display: none; }
 
 .screen { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; gap: 12px; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); overflow: hidden; }
 .screen.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* Every screen scrolls when its content is taller than the phone's screen, so no
+   control is ever cut off. Screens laid out to fill the height (a ride or test in
+   progress) still do when there's room: the flexible chart grows into the spare
+   space but never shrinks below a readable height, and nothing else shrinks. */
+.screen { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.screen > *, .screen .fill > * { flex-shrink: 0; }
+.screen .fill { flex: 1 0 auto; }
 
 .hdr { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 12px; }
 .hdr .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -63,6 +70,12 @@ body.home .wm { display: none; }
 .menu-btn .t { font-size: 17px; font-weight: 600; }
 .menu-btn .s { font-size: 13px; color: var(--muted); margin-top: 3px; display: block; }
 .menu-btn svg { flex: none; }
+/* Short screens: a smaller hero so the whole menu usually fits without scrolling. */
+@media (max-height: 760px) {
+  .home .hero { margin-top: 4px; }
+  .home .hero svg { width: 180px; height: 120px; }
+  .home h1.brand { margin-top: 10px; font-size: 30px; }
+}
 .link { background: none; border: 0; color: var(--muted); font-size: 13px; padding: 8px; align-self: center; }
 
 .seg { display: flex; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; gap: 4px; }
@@ -84,7 +97,7 @@ body.home .wm { display: none; }
 .power-hero .side .u { font-size: 12px; color: var(--muted); margin-left: 5px; }
 
 .chart { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.chart.flex { flex: 1; min-height: 0; }
+.chart.flex { flex: 1 0 auto; min-height: 150px; }
 .chart .lbl { position: absolute; left: 12px; top: 10px; letter-spacing: 0.12em; }
 .chart .corner { position: absolute; right: 12px; top: 8px; font-family: var(--mono); font-size: 13px; }
 .chart svg.plot { position: absolute; left: 0; width: 100%; }
